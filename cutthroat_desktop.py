@@ -1,4 +1,4 @@
-"""Desktop interface for the offline Cutthroat word game."""
+"""Desktop interface for the offline Wordle: Cutthroat game."""
 
 import os
 import queue
@@ -9,7 +9,7 @@ import threading
 import tkinter as tk
 from string import ascii_lowercase
 
-from cutthroat_release import REPOSITORY
+from cutthroat_release import APP_NAME, REPOSITORY
 from cutthroat_updates import download_update
 from wordle import ABSENT, ATTEMPTS, EXACT, PRESENT, can_submit, clues_for, load_dictionary
 
@@ -26,7 +26,7 @@ PRIORITY = {ABSENT: 0, PRESENT: 1, EXACT: 2}
 class Cutthroat:
     def __init__(self, root):
         self.root = root
-        root.title("Cutthroat")
+        root.title(APP_NAME)
         root.configure(bg=BG)
         root.resizable(False, False)
         self.words = load_dictionary()
@@ -37,7 +37,7 @@ class Cutthroat:
 
         header = tk.Frame(root, bg=PANEL, padx=22, pady=12)
         header.pack(fill="x")
-        tk.Label(header, text="CUTTHROAT", bg=PANEL, fg=TEXT,
+        tk.Label(header, text=APP_NAME, bg=PANEL, fg=TEXT,
                  font=("Helvetica", 23, "bold")).pack(side="left")
         self.button(header, "New round", self.new_round).pack(side="right")
 
