@@ -38,8 +38,8 @@ jobs:
             gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$id" -f "label=$label: $name" >/dev/null
           }
           mac="$(get_asset '^wordle\.cutthroat\.dmg$' || get_asset '^(Mac\.)?(Wordle\.)?Cutthroat\.dmg$')"
-          windows="$(get_asset '^wordle\.cutthroat\.exe$' || get_asset '^(Windows\.)?Cutthroat\.exe$')"
-          terminal="$(get_asset '^(Terminal\.)?wordle\.py$')"
+          windows="$(get_asset '^wordle\.cutthroat\.exe$' || get_asset '^(Windows\.|Wordle\.)?Cutthroat\.exe$')"
+          terminal="$(get_asset '^(Terminal\.)?wordle\.py$|^Wordle\.Cutthroat\.py$')"
           label_asset "$mac" Mac wordle.cutthroat.dmg
           label_asset "$windows" Windows
           label_asset "$terminal" Terminal
