@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Wordle:Cutthroat, an offline terminal word guessing game."""
+"""Wordle: Cutthroat, an offline terminal word guessing game."""
 
 import base64
 import os
@@ -142,7 +142,7 @@ def main():
         for length in ATTEMPTS
     }
 
-    print("Wordle:Cutthroat")
+    print("Wordle: Cutthroat")
     print("An offline word puzzle")
     try:
         while True:
