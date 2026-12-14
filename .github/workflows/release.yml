@@ -31,7 +31,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    runs-on: macos-latest
+    runs-on: xcode-27
     permissions:
       contents: write
     outputs:
@@ -90,6 +90,11 @@ jobs:
         run: |
           if [[ "$RELEASE_TAG" == v1.0.0 ]]; then
             mv Cutthroat.dmg wordle.cutthroat.dmg
+            endpoint="repos/$GITHUB_REPOSITORY/releases"
+            old="$(gh api "$endpoint/tags/$RELEASE_TAG" --jq '.assets[] | select(.name=="Wordle.Cutthroat.dmg") | .id')"
+            if [[ -n "$old" ]]; then
+              gh api --method PATCH "$endpoint/assets/$old" -f name=Cutthroat.previous.dmg -f 'label=Previous Mac installer' >/dev/null
+            fi
             if ! gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -Fxq wordle.cutthroat.dmg; then
               gh release upload "$RELEASE_TAG" wordle.cutthroat.dmg
             fi
