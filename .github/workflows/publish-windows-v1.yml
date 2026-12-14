@@ -19,9 +19,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.0.0" --jq '.assets[] | [.name,.label,.size,.created_at,.digest] | @tsv'
           gh run download "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" --name Cutthroat-windows
           mv Cutthroat.exe wordle.cutthroat.exe
-          if ! gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq wordle.cutthroat.exe; then
+          if ! gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.0.0" --jq '.assets[].name' | grep -Fxiq wordle.cutthroat.exe; then
             gh release upload v1.0.0 wordle.cutthroat.exe --repo "$GITHUB_REPOSITORY"
           fi
 
