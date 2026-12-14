@@ -22,9 +22,18 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.0.0" --jq '.assets[] | [.name,.label,.size,.created_at,.digest] | @tsv'
           gh run download "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" --name Cutthroat-windows
           mv Cutthroat.exe wordle.cutthroat.exe
-          if ! gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.0.0" --jq '.assets[].name' | grep -Fxiq wordle.cutthroat.exe; then
+          endpoint="repos/$GITHUB_REPOSITORY/releases"
+          assets="$(gh api "$endpoint/tags/v1.0.0" --jq '.assets')"
+          old="$(jq -r '.[] | select(.name == "Wordle.Cutthroat.exe") | .id' <<< "$assets")"
+          if [[ -n "$old" ]]; then
+            gh api --method PATCH "$endpoint/assets/$old" -f name=Cutthroat.previous.exe -f 'label=Previous Windows installer' >/dev/null
+          fi
+          if ! gh api "$endpoint/tags/v1.0.0" --jq '.assets[].name' | grep -Fxq wordle.cutthroat.exe; then
             gh release upload v1.0.0 wordle.cutthroat.exe --repo "$GITHUB_REPOSITORY"
           fi
+          expected="sha256:$(sha256sum wordle.cutthroat.exe | cut -d ' ' -f 1)"
+          actual="$(gh api "$endpoint/tags/v1.0.0" --jq '.assets[] | select(.name=="wordle.cutthroat.exe") | .digest')"
+          test "$actual" = "$expected"
 
   labels:
     needs: windows
