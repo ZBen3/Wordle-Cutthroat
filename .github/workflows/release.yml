@@ -64,11 +64,22 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent "dist/Wordle Cutthroat.app" Cutthroat_mac.zip
       - name: Create and verify Mac disk image
         run: |
-          mkdir dmg_contents
-          ditto "dist/Wordle Cutthroat.app" "dmg_contents/Wordle Cutthroat.app"
-          ln -s /Applications dmg_contents/Applications
-          hdiutil create -volname 'Wordle Cutthroat' -srcfolder dmg_contents -fs HFS+ -format UDZO Cutthroat.dmg
+          python -m pip install 'dmgbuild>=1.6,<2'
+          cat > dmg_settings.py <<'PY'
+          files = ["dist/Wordle Cutthroat.app"]
+          symlinks = {"Applications": "/Applications"}
+          icon_locations = {"Wordle Cutthroat.app": (145, 145), "Applications": (415, 145)}
+          background = "builtin-arrow"
+          window_rect = ((100, 100), (560, 320))
+          icon_size = 96
+          PY
+          dmgbuild -s dmg_settings.py "Wordle Cutthroat" Cutthroat.dmg
           hdiutil verify Cutthroat.dmg
+          mount_point="$(mktemp -d)"
+          hdiutil attach Cutthroat.dmg -readonly -nobrowse -mountpoint "$mount_point"
+          trap 'hdiutil detach "$mount_point"' EXIT
+          test -d "$mount_point/Wordle Cutthroat.app"
+          test "$(readlink "$mount_point/Applications")" = /Applications
       - name: Publish Mac and terminal downloads
         env:
           GH_TOKEN: ${{ github.token }}
