@@ -29,7 +29,7 @@ jobs:
           set -euo pipefail
           assets="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq '.assets')"
           get_asset() {
-            jq -ce --arg pattern "$1" 'map(select(.name | test($pattern))) | first' <<< "$assets"
+            jq -ce --arg pattern "$1" 'map(select(.name | test($pattern))) | .[0] // empty' <<< "$assets"
           }
           label_asset() {
             local asset="$1" label="$2" id name
@@ -44,65 +44,14 @@ jobs:
           label_asset "$windows" Windows
           label_asset "$terminal" Terminal
           if [[ "$(jq -r '.name' <<< "$mac")" == wordle.cutthroat.dmg ]]; then
-            previous="$(get_asset '^(Mac\.)?(Wordle\.)?Cutthroat\.dmg
-          updater="$(get_asset '^Cutthroat_mac\.zip$' || true)"
-          if [[ -n "$updater" && "$updater" != null ]]; then
-            label_asset "$updater" "Only for automatic updates"
-          fi
-          mac_url="$(jq -r '.browser_download_url' <<< "$mac")"
-          windows_url="$(jq -r '.browser_download_url' <<< "$windows")"
-          terminal_url="$(jq -r '.browser_download_url' <<< "$terminal")"
-          terminal_name="$(jq -r '.name' <<< "$terminal")"
-          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > existing.md
-          if grep -Fqx '<!-- cutthroat downloads end -->' existing.md; then
-            sed -n '/<!-- cutthroat downloads end -->/,$p' existing.md | tail -n +2 > original.md
-          else
-            cp existing.md original.md
-          fi
-          {
-            printf '## Installing on a Mac\n\nDownload the [Mac disk image](%s), open it, and drag **Cutthroat** into **Applications**.\n\n' "$mac_url"
-            printf '## Playing on Windows\n\nDownload the [Windows app](%s) and open the EXE.\n\n' "$windows_url"
-            printf '## Playing in a terminal\n\nDownload the [Python script](%s). With Python 3 installed, open a terminal in your Downloads folder and run:\n\n' "$terminal_url"
-            printf '* Mac: `python3 %s`\n* Windows: `py %s`\n\n' "$terminal_name" "$terminal_name"
-            printf 'The desktop downloads include Python. Files labeled **Only for automatic updates** are used by the app.\n\n<!-- cutthroat downloads end -->\n'
-            if [[ "$RELEASE_TAG" == v1.0.0 && "$(jq -r '.name' <<< "$mac")" == wordle.cutthroat.dmg ]]; then
-              printf 'The two wordle.cutthroat installers on this release page contain the v1.0.1 desktop builds.\n\n'
-            fi
-            cat original.md
-          } > release-notes.md
-          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md
- || true)"
-            if [[ -n "$previous" && "$previous" != null ]]; then
+            previous="$(get_asset '^(Mac\.)?(Wordle\.)?Cutthroat\.dmg$' || true)"
+            if [[ -n "$previous" ]]; then
               label_asset "$previous" "Previous Mac installer"
             fi
           fi
           if [[ "$(jq -r '.name' <<< "$windows")" == wordle.cutthroat.exe ]]; then
-            previous="$(get_asset '^(Windows\.)?Cutthroat\.exe
-          updater="$(get_asset '^Cutthroat_mac\.zip$' || true)"
-          if [[ -n "$updater" && "$updater" != null ]]; then
-            label_asset "$updater" "Only for automatic updates"
-          fi
-          mac_url="$(jq -r '.browser_download_url' <<< "$mac")"
-          windows_url="$(jq -r '.browser_download_url' <<< "$windows")"
-          terminal_url="$(jq -r '.browser_download_url' <<< "$terminal")"
-          terminal_name="$(jq -r '.name' <<< "$terminal")"
-          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > existing.md
-          if grep -Fqx '<!-- cutthroat downloads end -->' existing.md; then
-            sed -n '/<!-- cutthroat downloads end -->/,$p' existing.md | tail -n +2 > original.md
-          else
-            cp existing.md original.md
-          fi
-          {
-            printf '## Installing on a Mac\n\nDownload the [Mac disk image](%s), open it, and drag **Cutthroat** into **Applications**.\n\n' "$mac_url"
-            printf '## Playing on Windows\n\nDownload the [Windows app](%s) and open the EXE.\n\n' "$windows_url"
-            printf '## Playing in a terminal\n\nDownload the [Python script](%s). With Python 3 installed, open a terminal in your Downloads folder and run:\n\n' "$terminal_url"
-            printf '* Mac: `python3 %s`\n* Windows: `py %s`\n\n' "$terminal_name" "$terminal_name"
-            printf 'The desktop downloads include Python. Files labeled **Only for automatic updates** are used by the app.\n\n<!-- cutthroat downloads end -->\n'
-            cat original.md
-          } > release-notes.md
-          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md
- || true)"
-            if [[ -n "$previous" && "$previous" != null ]]; then
+            previous="$(get_asset '^(Windows\.)?Cutthroat\.exe$' || true)"
+            if [[ -n "$previous" ]]; then
               label_asset "$previous" "Previous Windows installer"
             fi
           fi
@@ -125,6 +74,9 @@ jobs:
             printf '## Playing on Windows\n\nDownload the [Windows app](%s) and open the EXE.\n\n' "$windows_url"
             printf '## Playing in a terminal\n\nDownload the [Python script](%s). With Python 3 installed, open a terminal in your Downloads folder and run:\n\n' "$terminal_url"
             printf '* Mac: `python3 %s`\n* Windows: `py %s`\n\n' "$terminal_name" "$terminal_name"
+            if [[ "$RELEASE_TAG" == v1.0.0 && "$(jq -r '.name' <<< "$mac")" == wordle.cutthroat.dmg ]]; then
+              printf 'The two wordle.cutthroat installers contain the v1.0.1 desktop builds.\n\n'
+            fi
             printf 'The desktop downloads include Python. Files labeled **Only for automatic updates** are used by the app.\n\n<!-- cutthroat downloads end -->\n'
             cat original.md
           } > release-notes.md
