@@ -16,7 +16,7 @@ jobs:
       SOURCE: v1.0.1
       TARGET: v1.0.0
     steps:
-      - name: Copy the verified Mac and Windows builds
+      - name: Copy and verify the Mac and Windows release assets
         shell: bash
         run: |
           set -euo pipefail
