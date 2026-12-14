@@ -1,0 +1,32 @@
+name: Publish completed Windows installer
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-windows-v1.yml']
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_RUN: '49254522951'
+    steps:
+      - name: Publish the already built Windows installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run download "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" --name Cutthroat-windows
+          mv Cutthroat.exe wordle.cutthroat.exe
+          if ! gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq wordle.cutthroat.exe; then
+            gh release upload v1.0.0 wordle.cutthroat.exe --repo "$GITHUB_REPOSITORY"
+          fi
+
+  labels:
+    needs: windows
+    uses: ./.github/workflows/release-labels.yml
+    with:
+      tag: v1.0.0
