@@ -2,6 +2,8 @@ name: Build and release Cutthroat
 
 on:
   push:
+    branches: [main]
+    paths: [cutthroat_release.py]
     tags: ['v*']
   workflow_dispatch:
 
@@ -51,13 +53,21 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - run: python -m pip install 'pyinstaller>=6.12,<7'
       - run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name Cutthroat --osx-bundle-identifier com.cutthroat.wordgame cutthroat_desktop.py
-      - run: ditto -c -k --sequesterRsrc --keepParent dist/Cutthroat.app Cutthroat_mac.zip
+      - name: Set the Mac app display name
+        run: |
+          mv dist/Cutthroat.app "dist/Wordle Cutthroat.app"
+          plist="dist/Wordle Cutthroat.app/Contents/Info.plist"
+          plutil -replace CFBundleName -string "Wordle: Cutthroat" "$plist"
+          plutil -replace CFBundleDisplayName -string "Wordle: Cutthroat" "$plist"
+          codesign --force --deep --sign - "dist/Wordle Cutthroat.app"
+          codesign --verify --deep "dist/Wordle Cutthroat.app"
+          ditto -c -k --sequesterRsrc --keepParent "dist/Wordle Cutthroat.app" Cutthroat_mac.zip
       - name: Create and verify Mac disk image
         run: |
           mkdir dmg_contents
-          ditto dist/Cutthroat.app dmg_contents/Cutthroat.app
+          ditto "dist/Wordle Cutthroat.app" "dmg_contents/Wordle Cutthroat.app"
           ln -s /Applications dmg_contents/Applications
-          hdiutil create -volname Cutthroat -srcfolder dmg_contents -fs HFS+ -format UDZO Cutthroat.dmg
+          hdiutil create -volname 'Wordle Cutthroat' -srcfolder dmg_contents -fs HFS+ -format UDZO Cutthroat.dmg
           hdiutil verify Cutthroat.dmg
       - name: Publish Mac and terminal downloads
         env:
