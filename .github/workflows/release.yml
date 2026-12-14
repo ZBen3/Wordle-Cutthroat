@@ -3,7 +3,7 @@ name: Build and release Cutthroat
 on:
   push:
     branches: [main]
-    paths: [cutthroat_release.py]
+    paths: [cutthroat_release.py, '.github/workflows/release.yml']
     tags: ['v*']
   workflow_dispatch:
 
@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: cutthroat-release
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   windows:
@@ -31,7 +31,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    runs-on: macos-15
+    runs-on: macos-26
     permissions:
       contents: write
     outputs:
