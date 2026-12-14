@@ -1,0 +1,86 @@
+name: Build and release Cutthroat
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cutthroat-release
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install 'pyinstaller>=6.12,<7'
+      - run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Cutthroat cutthroat_desktop.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cutthroat-windows
+          path: dist/Cutthroat.exe
+          if-no-files-found: error
+
+  publish:
+    runs-on: macos-15
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Check release version
+        id: version
+        shell: bash
+        run: |
+          tag="$(python -c 'from cutthroat_release import VERSION; print("v" + VERSION)')"
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "$tag" ]]; then
+            echo "The tag must match cutthroat_release.VERSION"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - run: python -m pip install 'pyinstaller>=6.12,<7'
+      - run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name Cutthroat --osx-bundle-identifier com.cutthroat.wordgame cutthroat_desktop.py
+      - run: ditto -c -k --sequesterRsrc --keepParent dist/Cutthroat.app Cutthroat_mac.zip
+      - name: Publish Mac and terminal downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists."
+          else
+            gh release create "$RELEASE_TAG" Cutthroat_mac.zip wordle.py --target "$GITHUB_SHA" --title "Wordle: Cutthroat $RELEASE_TAG" --generate-notes
+          fi
+
+  publish-windows:
+    needs: [windows, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Cutthroat-windows
+      - name: Add Windows executable
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.publish.outputs.tag }}
+        run: |
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq Cutthroat.exe; then
+            echo "Windows executable already published."
+          else
+            gh release upload "$RELEASE_TAG" Cutthroat.exe --repo "$GITHUB_REPOSITORY"
+          fi
