@@ -50,6 +50,9 @@ jobs:
             echo "The tag must match cutthroat_release.VERSION"
             exit 1
           fi
+          if [[ "$GITHUB_REF_TYPE" == branch && "$tag" == v1.0.1 ]]; then
+            tag=v1.0.0
+          fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - run: python -m pip install 'pyinstaller>=6.12,<7'
       - run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name Cutthroat --osx-bundle-identifier com.cutthroat.wordgame cutthroat_desktop.py
@@ -85,6 +88,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
         run: |
+          if [[ "$RELEASE_TAG" == v1.0.0 ]]; then
+            mv Cutthroat.dmg wordle.cutthroat.dmg
+            if ! gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -Fxq wordle.cutthroat.dmg; then
+              gh release upload "$RELEASE_TAG" wordle.cutthroat.dmg
+            fi
+            exit 0
+          fi
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             if ! gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -Exq '(Mac\.)?Cutthroat\.dmg'; then
               gh release upload "$RELEASE_TAG" Cutthroat.dmg
@@ -107,6 +117,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.publish.outputs.tag }}
         run: |
+          if [[ "$RELEASE_TAG" == v1.0.0 ]]; then
+            mv Cutthroat.exe wordle.cutthroat.exe
+            if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq wordle.cutthroat.exe; then
+              gh release upload "$RELEASE_TAG" wordle.cutthroat.exe --repo "$GITHUB_REPOSITORY"
+            fi
+            exit 0
+          fi
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Exq '(Windows\.)?Cutthroat\.exe'; then
             echo "Windows executable already published."
           else
