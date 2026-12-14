@@ -1,0 +1,68 @@
+name: Label existing release downloads
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-labels.yml']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag
+        required: true
+        default: v1.0.0
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+permissions:
+  contents: write
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Label downloads and add setup instructions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag || 'v1.0.0' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          assets="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq '.assets')"
+          get_asset() {
+            jq -ce --arg pattern "$1" 'map(select(.name | test($pattern))) | first' <<< "$assets"
+          }
+          label_asset() {
+            local asset="$1" label="$2" id name
+            id="$(jq -r '.id' <<< "$asset")"
+            name="$(jq -r '.name' <<< "$asset")"
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$id" -f "label=$label: $name" >/dev/null
+          }
+          mac="$(get_asset '^(Mac\.)?Cutthroat\.dmg$')"
+          windows="$(get_asset '^(Windows\.)?Cutthroat\.exe$')"
+          terminal="$(get_asset '^(Terminal\.)?wordle\.py$')"
+          label_asset "$mac" Mac
+          label_asset "$windows" Windows
+          label_asset "$terminal" Terminal
+          updater="$(get_asset '^Cutthroat_mac\.zip$' || true)"
+          if [[ -n "$updater" && "$updater" != null ]]; then
+            label_asset "$updater" "Only for automatic updates"
+          fi
+          mac_url="$(jq -r '.browser_download_url' <<< "$mac")"
+          windows_url="$(jq -r '.browser_download_url' <<< "$windows")"
+          terminal_url="$(jq -r '.browser_download_url' <<< "$terminal")"
+          terminal_name="$(jq -r '.name' <<< "$terminal")"
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > existing.md
+          if grep -Fqx '<!-- cutthroat downloads end -->' existing.md; then
+            sed -n '/<!-- cutthroat downloads end -->/,$p' existing.md | tail -n +2 > original.md
+          else
+            cp existing.md original.md
+          fi
+          {
+            printf '## Installing on a Mac\n\nDownload the [Mac disk image](%s), open it, and drag **Cutthroat** into **Applications**.\n\n' "$mac_url"
+            printf '## Playing on Windows\n\nDownload the [Windows app](%s) and open the EXE.\n\n' "$windows_url"
+            printf '## Playing in a terminal\n\nDownload the [Python script](%s). With Python 3 installed, open a terminal in your Downloads folder and run:\n\n' "$terminal_url"
+            printf '* Mac: `python3 %s`\n* Windows: `py %s`\n\n' "$terminal_name" "$terminal_name"
+            printf 'The desktop downloads include Python. Files labeled **Only for automatic updates** are used by the app.\n\n<!-- cutthroat downloads end -->\n'
+            cat original.md
+          } > release-notes.md
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md
